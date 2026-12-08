@@ -5,9 +5,9 @@
       }
   
       try {
-        const { markdown, title } = convertDocumentToMarkdown();
+        const { markdown, title, unresolvedImages } = convertDocumentToMarkdown();
         triggerDownload(title + '.md', markdown);
-        sendResponse({ ok: true });
+        sendResponse({ ok: true, unresolvedImages });
       } catch (err) {
         console.error('Markdown conversion error:', err);
         sendResponse({ ok: false, error: String(err) });
@@ -35,11 +35,13 @@
     function convertDocumentToMarkdown() {
       const root = document.querySelector('main') || document.body;
       const clone = root.cloneNode(true);
+      const imageSources = PageMarkdownImages.prepare(root, clone);
+      let unresolvedImages = 0;
   
       // Strip junky nodes
       clone
         .querySelectorAll(
-          'script, style, noscript, svg, canvas, iframe, meta, link, form, button'
+          'script, style, svg, canvas, iframe, meta, link, form, button'
         )
         .forEach(n => n.remove());
   
@@ -63,14 +65,13 @@
       }
   
       function registerImage(src, alt) {
-        src = src || '';
         if (imageRefMap.has(src)) {
           return imageRefMap.get(src);
         }
   
         let base =
           alt ||
-          src.split(/[?#]/)[0].split('/').pop() ||
+          (src.startsWith('data:') ? 'embedded-image' : src.split(/[?#]/)[0].split('/').pop()) ||
           'image';
   
         base = base
@@ -90,6 +91,16 @@
         return id;
       }
   
+      function imageToMarkdown(image) {
+        if (!image.src) {
+          unresolvedImages++;
+          const description = image.alt ? ': ' + escapeMdText(image.alt) : '';
+          return '[Image unavailable' + description + ' (' + image.reason + ')]';
+        }
+        const id = registerImage(image.src, image.alt);
+        return '![' + escapeMdAlt(image.alt) + '][' + id + ']';
+      }
+
       function convertTable(tableEl, ctx) {
         const rows = Array.from(tableEl.querySelectorAll('tr'));
         if (!rows.length) return '';
@@ -199,12 +210,11 @@
             return '[' + label + '](' + absolute + ')';
           }
   
-          case 'img': {
-            const src = node.getAttribute('src') || '';
-            const alt = node.getAttribute('alt') || '';
-            const id = registerImage(src, alt);
-            return '![' + escapeMdAlt(alt) + '][' + id + ']';
-          }
+          case 'img':
+            return imageToMarkdown(imageSources.get(node));
+
+          case 'noscript':
+            return (imageSources.get(node) || []).map(imageToMarkdown).join('\n\n');
   
           case 'ul': {
             const items = Array.from(node.children).filter(
@@ -294,15 +304,19 @@
       if (imageRefs.length) {
         md += '\n\n<!-- Image references (used above) -->\n';
         for (const { id, src } of imageRefs) {
-          md += `[${id}]: ${src}\n`;
+          md += `[${id}]: ${PageMarkdownImages.markdownDestination(src)}\n`;
         }
       }
   
+      if (unresolvedImages) {
+        md += '\n\n<!-- Image export: ' + unresolvedImages + ' image(s) could not be resolved. -->\n';
+      }
+
       const title = (document.title || 'page')
         .replace(/[\\\/:*?"<>|]/g, '_')
         .trim() || 'page';
   
-      return { markdown: md + '\n', title };
+      return { markdown: md + '\n', title, unresolvedImages };
     }
   })();
   

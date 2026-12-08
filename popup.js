@@ -16,7 +16,10 @@ document.getElementById('convert-btn').addEventListener('click', () => {
           if (chrome.runtime.lastError) {
             status.textContent = 'Error: ' + chrome.runtime.lastError.message;
           } else if (response && response.ok) {
-            status.textContent = 'Markdown download triggered.';
+            const missing = response.unresolvedImages || 0;
+            status.textContent = missing
+              ? 'Markdown downloaded. ' + missing + ' image(s) could not be resolved; see the file.'
+              : 'Markdown download triggered.';
           } else {
             status.textContent = 'Conversion failed.';
           }

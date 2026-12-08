@@ -1,0 +1,17 @@
+{
+  "name": "page-to-markdown-extension",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Browser extension that exports pages as Markdown with image references",
+  "scripts": {
+    "check": "node --check imageSources.js && node --check contentScript.js && node --check popup.js && node --check tests/images.test.cjs",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "commonmark": "0.31.2",
+    "playwright": "1.65.2"
+  }
+}
